@@ -1,575 +1,458 @@
 "use client";
 
 import * as React from "react";
-import { Button } from "@/components/ui/button";
 import { TechCard } from "@/components/tech-card";
 import { techStack, Tech } from "@/lib/data";
-import { XIcon, HeartIcon, RefreshCw } from "lucide-react";
-import { useRouter } from "next/navigation";
+import {
+  Undo2,
+  Flame,
+  Keyboard,
+  ChevronUp,
+  Star,
+} from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
-import { SiReact } from "react-icons/si";
+import * as Si from "react-icons/si";
+import { Suspense } from "react";
 
-// Get all unique categories
-const allCategories = Array.from(
-  new Set(techStack.map((tech) => tech.category))
-);
+const allCategories = Array.from(new Set(techStack.map((tech) => tech.category)));
+
+const categoryEmoji: Record<string, string> = {
+  frontend: "🖥️",
+  backend: "⚙️",
+  database: "🗄️",
+  language: "📝",
+  cloud: "☁️",
+  mobile: "📱",
+  devops: "🚀",
+  tools: "🔧",
+};
+
+const TOTAL_CARDS = 10;
 
 export default function SwipePage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><div className="animate-spin w-8 h-8 border-2 border-violet-500 border-t-transparent rounded-full" /></div>}>
+      <SwipePageContent />
+    </Suspense>
+  );
+}
+
+function SwipePageContent() {
   const [currentIndex, setCurrentIndex] = React.useState(0);
   const [likedTech, setLikedTech] = React.useState<string[]>([]);
+  const [superLikedTech, setSuperLikedTech] = React.useState<string[]>([]);
   const [dislikedTech, setDislikedTech] = React.useState<string[]>([]);
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const [showProgress] = React.useState(true);
-  // Initialize with all categories selected by default
-  const [selectedCategories, setSelectedCategories] =
-    React.useState<string[]>(allCategories);
+  const [selectedCategories, setSelectedCategories] = React.useState<string[]>(allCategories);
   const [filteredTechStack, setFilteredTechStack] = React.useState<Tech[]>([]);
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const [isRestarting, setIsRestarting] = React.useState(false);
-  const [totalItems] = React.useState(10);
+  const [streak, setStreak] = React.useState(0);
+  const [history, setHistory] = React.useState<
+    { tech: Tech; direction: "left" | "right" | "super" }[]
+  >([]);
+  const [showSelections, setShowSelections] = React.useState(false);
+  const [showShortcuts, setShowShortcuts] = React.useState(false);
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const isQuickMode = searchParams.get("mode") === "quick";
 
-  // Animated blob references
-  const blobTimerRef = React.useRef<NodeJS.Timeout | null>(null);
-
-  // Filter and shuffle tech stack based on selected categories
+  // Filter and shuffle
   React.useEffect(() => {
     const filtered = techStack
       .filter((tech) => selectedCategories.includes(tech.category))
-      .sort(() => Math.random() - 0.5);
-
-    // Limit to totalItems or the length of the filtered array (whichever is smaller)
-    const limitedFiltered = filtered.slice(0, totalItems);
-    setFilteredTechStack(limitedFiltered);
+      .sort(() => Math.random() - 0.5)
+      .slice(0, isQuickMode ? 5 : TOTAL_CARDS);
+    setFilteredTechStack(filtered);
     setCurrentIndex(0);
-  }, [selectedCategories, totalItems]);
+  }, [selectedCategories, isQuickMode]);
 
-  // Remove auto-hide progress bar effect
+  // Keyboard shortcuts
   React.useEffect(() => {
-    // Always show the progress bar
-    // No need to set anything since showProgress is already true by default
-  }, []);
-
-  // Animation for blobs
-  React.useEffect(() => {
-    const animateBlobs = () => {
-      const blobs = document.querySelectorAll(".blob");
-      blobs.forEach((blob) => {
-        const blobElement = blob as HTMLElement;
-        // Random movement within a small range
-        const xMove = Math.random() * 8 - 4; // -4 to 4px
-        const yMove = Math.random() * 8 - 4; // -4 to 4px
-
-        // Apply subtle rotation and position change
-        blobElement.style.transform = `translate(${xMove}px, ${yMove}px) rotate(${
-          Math.random() * 10 - 5
-        }deg)`;
-
-        // Subtle size change
-        const scale = 0.95 + Math.random() * 0.1; // 0.95 to 1.05
-        blobElement.style.scale = scale.toString();
-      });
-
-      // Schedule next animation
-      blobTimerRef.current = setTimeout(animateBlobs, 3000);
-    };
-
-    // Start animation
-    animateBlobs();
-
-    // Clean up
-    return () => {
-      if (blobTimerRef.current) {
-        clearTimeout(blobTimerRef.current);
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") handleVote("left");
+      if (e.key === "ArrowRight") handleVote("right");
+      if (e.key === " ") {
+        e.preventDefault();
+        // flip card - handled internally
       }
+      if (e.key === "z" && (e.metaKey || e.ctrlKey)) handleUndo();
+      if (e.key === "s" && !e.metaKey) handleSuperLike();
     };
-  }, []);
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  });
 
   const handleVote = (direction: "left" | "right") => {
     if (currentIndex >= filteredTechStack.length) return;
-
     const tech = filteredTechStack[currentIndex];
 
     if (direction === "right") {
       setLikedTech((prev) => [...prev, tech.id]);
-      toast.success(`Added ${tech.name} to your stack!`);
+      setStreak((prev) => prev + 1);
+      toast.success(`${tech.name} added to your stack!`, { duration: 1500 });
     } else {
       setDislikedTech((prev) => [...prev, tech.id]);
+      setStreak(0);
     }
 
-    // Move to next card immediately
+    setHistory((prev) => [...prev, { tech, direction }]);
+
     if (currentIndex === filteredTechStack.length - 1) {
       const updatedLiked = [
         ...likedTech,
         ...(direction === "right" ? [tech.id] : []),
       ];
       localStorage.setItem("likedTech", JSON.stringify(updatedLiked));
-
-      // Animate transition to result page
-      setIsRestarting(true);
-      setTimeout(() => {
-        router.push("/result");
-      }, 500);
+      localStorage.setItem("superLikedTech", JSON.stringify(superLikedTech));
+      setTimeout(() => router.push("/result"), 400);
     } else {
       setCurrentIndex((prev) => prev + 1);
     }
   };
 
-  // Calculate progress percentage
-  const progressPercentage = React.useMemo(() => {
-    if (filteredTechStack.length === 0) return 0;
+  const handleSuperLike = () => {
+    if (currentIndex >= filteredTechStack.length) return;
+    const tech = filteredTechStack[currentIndex];
+    setLikedTech((prev) => [...prev, tech.id]);
+    setSuperLikedTech((prev) => [...prev, tech.id]);
+    setStreak((prev) => prev + 1);
+    setHistory((prev) => [...prev, { tech, direction: "super" }]);
+    toast("⭐ Super Liked " + tech.name + "!", { duration: 1500 });
 
-    // Calculate based on both liked and disliked tech
-    const totalReviewed = likedTech.length + dislikedTech.length;
-    const totalAvailable = filteredTechStack.length;
+    if (currentIndex === filteredTechStack.length - 1) {
+      const updatedLiked = [...likedTech, tech.id];
+      localStorage.setItem("likedTech", JSON.stringify(updatedLiked));
+      localStorage.setItem("superLikedTech", JSON.stringify([...superLikedTech, tech.id]));
+      setTimeout(() => router.push("/result"), 400);
+    } else {
+      setCurrentIndex((prev) => prev + 1);
+    }
+  };
 
-    return Math.min(100, (totalReviewed / totalAvailable) * 100);
-  }, [filteredTechStack.length, likedTech.length, dislikedTech.length]);
+  const handleUndo = () => {
+    if (history.length === 0 || currentIndex === 0) return;
+    const last = history[history.length - 1];
+    setHistory((prev) => prev.slice(0, -1));
+    setCurrentIndex((prev) => prev - 1);
 
-  // Add console logging to debug progress bar updates
-  React.useEffect(() => {
-    console.log(
-      `Progress: ${progressPercentage.toFixed(1)}% | Current: ${
-        currentIndex + 1
-      }/${filteredTechStack.length} | Reviewed: ${
-        likedTech.length + dislikedTech.length
-      }`
-    );
-  }, [
-    progressPercentage,
-    currentIndex,
-    filteredTechStack.length,
-    likedTech,
-    dislikedTech,
-  ]);
+    if (last.direction === "right" || last.direction === "super") {
+      setLikedTech((prev) => prev.filter((id) => id !== last.tech.id));
+      if (last.direction === "super") {
+        setSuperLikedTech((prev) => prev.filter((id) => id !== last.tech.id));
+      }
+    } else {
+      setDislikedTech((prev) => prev.filter((id) => id !== last.tech.id));
+    }
+    toast.info("Undid last swipe", { duration: 1000 });
+  };
 
-  // LEFT-CLICK: Always toggle category in/out of selection, never single-select
   const toggleCategory = (category: string) => {
     setSelectedCategories((prev) => {
       if (prev.length === 1 && prev.includes(category)) {
-        toast.info("You must have at least one category selected");
+        toast.info("Need at least one category");
         return prev;
       }
-      if (prev.includes(category)) {
-        return prev.filter((c) => c !== category);
-      }
-      return [...prev, category];
+      return prev.includes(category)
+        ? prev.filter((c) => c !== category)
+        : [...prev, category];
     });
   };
 
-  // RIGHT-CLICK: Only this category (single-select)
-  const deselectAllExcept = (category: string) => {
-    setSelectedCategories([category]);
-    toast.info(`Only ${category} category selected`);
-  };
+  const progress = filteredTechStack.length
+    ? ((likedTech.length + dislikedTech.length) / filteredTechStack.length) * 100
+    : 0;
 
-  // Select all categories
-  const selectAllCategories = () => {
-    setSelectedCategories(allCategories);
-    toast.success("All categories selected");
-  };
-
-  // Reset filters (same as select all)
-  const resetFilters = () => {
-    setSelectedCategories(allCategories);
-    toast.success("All categories selected");
-  };
-
-  // Used in previous implementation, keeping for potential future use
-  const getEmoji = (category: string) => {
-    const emojis: Record<string, string> = {
-      frontend: "🖥️",
-      backend: "⚙️",
-      database: "🗄️",
-      language: "📝",
-      cloud: "☁️",
-      mobile: "📱",
-      devops: "🚀",
-      tools: "🔧",
-    };
-    return emojis[category] || "🔍";
-  };
-
-  // Add a useEffect to initialize with all categories selected
-  React.useEffect(() => {
-    // Make sure all categories are selected on initial load
-    setSelectedCategories(allCategories);
-  }, []);
+  const circumference = 2 * Math.PI * 20;
+  const strokeDashoffset = circumference - (progress / 100) * circumference;
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center p-4">
-      {/* Animated background blobs */}
-      <div className="fixed inset-0 overflow-hidden opacity-30 pointer-events-none">
+    <div className="relative min-h-screen flex flex-col items-center pt-20 md:pt-24 pb-24 px-4">
+      {/* Aurora background */}
+      <div className="fixed inset-0 -z-10 overflow-hidden">
+        <div className="absolute top-0 left-1/4 w-[500px] h-[500px] rounded-full bg-violet-600/8 animate-aurora" />
         <div
-          className="blob absolute w-[500px] h-[500px] rounded-full bg-purple-400/20 mix-blend-multiply blur-3xl"
-          style={{ top: "10%", left: "15%", transition: "all 3s ease-in-out" }}
-        />
-        <div
-          className="blob absolute w-[600px] h-[600px] rounded-full bg-blue-400/20 mix-blend-multiply blur-3xl"
-          style={{ top: "40%", left: "50%", transition: "all 3s ease-in-out" }}
-        />
-        <div
-          className="blob absolute w-[400px] h-[400px] rounded-full bg-pink-400/20 mix-blend-multiply blur-3xl"
-          style={{ top: "60%", left: "30%", transition: "all 3s ease-in-out" }}
+          className="absolute bottom-0 right-1/4 w-[400px] h-[400px] rounded-full bg-blue-500/5 animate-aurora"
+          style={{ animationDelay: "-10s" }}
         />
       </div>
+      <div className="fixed inset-0 -z-10 dot-grid opacity-30" />
 
-      {/* Category Sidebar - Modern Redesign */}
+      {/* ===== Floating category pill bar ===== */}
       <motion.div
-        className="fixed left-0 top-16 bottom-0 z-30 w-20 md:w-64 bg-black/40 backdrop-blur-xl border-r border-white/10 shadow-2xl overflow-hidden"
-        initial={{ x: -100, opacity: 0 }}
-        animate={{ x: 0, opacity: 1 }}
-        transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1] }}
+        className="w-full max-w-xl mb-6"
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
       >
-        <div className="flex flex-col h-full p-4">
-          <motion.h3
-            className="hidden md:block mb-6 px-3 text-center text-lg font-semibold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent"
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-          >
-            Tech Categories
-          </motion.h3>
-
-          {/* Quick actions */}
-          <motion.div
-            className="hidden md:flex gap-2 mb-4 px-2"
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-          >
-            <motion.button
-              onClick={selectAllCategories}
-              className="flex-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white transition-colors"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-            >
-              Select All
-            </motion.button>
-            <motion.button
-              onClick={resetFilters}
-              className="flex-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white transition-colors"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-            >
-              Reset
-            </motion.button>
-          </motion.div>
-
-          <div className="flex-1 flex flex-col gap-3 overflow-auto py-2 custom-scrollbar">
-            {allCategories.map((category, index) => {
-              const isActive = selectedCategories.includes(category);
-              return (
-                <motion.button
-                  key={category}
-                  onClick={() => toggleCategory(category)}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    deselectAllExcept(category);
-                  }}
-                  className={`relative group flex md:flex-row flex-col items-center gap-3 rounded-xl p-3 text-sm font-medium transition-all overflow-hidden ${
-                    isActive ? "text-white" : "text-gray-400 hover:text-white"
-                  }`}
-                  whileHover={{
-                    scale: 1.02,
-                    backgroundColor: "rgba(255,255,255,0.05)",
-                  }}
-                  whileTap={{ scale: 0.98 }}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{
-                    delay: 0.1 * index,
-                    duration: 0.3,
-                  }}
-                >
-                  {/* Active indicator bar - show for every selected category */}
-                  {isActive && (
-                    <motion.div
-                      className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-blue-400 to-purple-400"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                    />
-                  )}
-
-                  {/* Category icon with glow effect */}
-                  <motion.div
-                    className={`relative flex items-center justify-center w-8 h-8 rounded-lg z-0 ${
-                      isActive ? "bg-white/10" : "bg-white/5"
-                    }`}
-                    whileHover={{ scale: 1.1 }}
-                    transition={{ type: "spring", stiffness: 400, damping: 10 }}
-                  >
-                    {/* Glow for every selected category, always behind emoji */}
-                    {isActive && (
-                      <motion.div
-                        className="absolute inset-0 rounded-lg bg-gradient-to-r from-blue-400/20 to-purple-400/20 blur-sm z-[-1]"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                      />
-                    )}
-                    <span className="text-lg relative z-10">
-                      {getEmoji(category)}
-                    </span>
-                  </motion.div>
-
-                  {/* Category name with hover effect */}
-                  <motion.span
-                    className="hidden md:block text-sm font-medium"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: 0.2 }}
-                  >
-                    {category.charAt(0).toUpperCase() + category.slice(1)}
-                  </motion.span>
-
-                  {/* Active checkmark */}
-                  {isActive && (
-                    <motion.div
-                      className="absolute right-3 hidden md:flex"
-                      initial={{ opacity: 0, scale: 0 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{
-                        type: "spring",
-                        stiffness: 400,
-                        damping: 10,
-                      }}
-                    >
-                      <div className="w-2 h-2 rounded-full bg-gradient-to-r from-blue-400 to-purple-400" />
-                    </motion.div>
-                  )}
-
-                  {/* Tooltip for right-click - moved to corner */}
-                  <div className="absolute bottom-0.5 right-0.5 hidden group-hover:block">
-                    <span className="text-[8px] text-gray-500/50 bg-black/10 px-1 rounded-full">
-                      r-click
-                    </span>
-                  </div>
-                </motion.button>
-              );
-            })}
-          </div>
-
-          {/* Mobile reset button */}
-          <motion.div
-            className="mt-4 px-3 md:hidden"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-          >
-            <motion.button
-              onClick={resetFilters}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-sm font-medium text-gray-300 hover:text-white transition-colors"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-            >
-              <RefreshCw className="w-4 h-4" />
-              Reset
-            </motion.button>
-          </motion.div>
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-2 no-scrollbar">
+          {allCategories.map((category) => {
+            const isActive = selectedCategories.includes(category);
+            return (
+              <motion.button
+                key={category}
+                onClick={() => toggleCategory(category)}
+                whileTap={{ scale: 0.95 }}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all border ${
+                  isActive
+                    ? "bg-white/[0.08] border-white/[0.12] text-foreground"
+                    : "bg-transparent border-white/[0.04] text-muted-foreground hover:bg-white/[0.04]"
+                }`}
+              >
+                <span className="text-sm">{categoryEmoji[category]}</span>
+                <span className="capitalize">{category}</span>
+              </motion.button>
+            );
+          })}
         </div>
       </motion.div>
 
-      {/* Add custom scrollbar styles */}
-      <style jsx global>{`
-        .custom-scrollbar::-webkit-scrollbar {
-          width: 4px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-track {
-          background: transparent;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-          background: rgba(255, 255, 255, 0.1);
-          border-radius: 4px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-          background: rgba(255, 255, 255, 0.2);
-        }
-      `}</style>
-
-      {/* Main card area - ensure proper spacing on mobile */}
-      <div className="w-full max-w-sm ml-20 md:ml-48 mt-16 md:mt-0">
-        {/* Progress bar - repositioned above the cards */}
-        <motion.div
-          className="mb-6 w-full"
-          initial={{ opacity: 1 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.5 }}
-        >
-          <Progress
-            value={progressPercentage}
-            className="h-3 bg-accent/30 rounded-full"
-          />
-          <div className="mt-2 flex justify-between px-1 text-sm font-medium">
-            <span>
-              Progress: {likedTech.length + dislikedTech.length} of{" "}
-              {filteredTechStack.length}
-            </span>
-            <span className="text-blue-600 dark:text-blue-400">
-              {Math.round(progressPercentage)}% complete
-            </span>
+      {/* ===== Top bar: Progress ring + streak + shortcuts ===== */}
+      <motion.div
+        className="w-full max-w-sm flex items-center justify-between mb-4"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 0.2 }}
+      >
+        {/* Circular progress */}
+        <div className="flex items-center gap-3">
+          <div className="relative w-12 h-12">
+            <svg className="w-12 h-12 -rotate-90" viewBox="0 0 44 44">
+              <circle
+                cx="22"
+                cy="22"
+                r="20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                className="text-white/[0.06]"
+              />
+              <motion.circle
+                cx="22"
+                cy="22"
+                r="20"
+                fill="none"
+                stroke="url(#progressGrad)"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                animate={{ strokeDashoffset }}
+                transition={{ duration: 0.4 }}
+              />
+              <defs>
+                <linearGradient id="progressGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#8b5cf6" />
+                  <stop offset="100%" stopColor="#3b82f6" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <div className="absolute inset-0 flex items-center justify-center">
+              <span className="text-[10px] font-semibold">
+                {currentIndex + 1}/{filteredTechStack.length}
+              </span>
+            </div>
           </div>
-        </motion.div>
-
-        {/* Card stack */}
-        <div className="relative h-[520px]">
-          <AnimatePresence mode="popLayout">
-            {filteredTechStack.length > 0 ? (
-              // Render only the current card and a preview of the next card for stability
-              [0, 1]
-                .map((offset) => {
-                  const index =
-                    (currentIndex + offset) % filteredTechStack.length;
-                  const tech = filteredTechStack[index];
-                  const isActive = offset === 0;
-
-                  return (
-                    <TechCard
-                      key={`${tech.id}-${index}`}
-                      tech={tech}
-                      active={isActive}
-                      onVote={(direction) => handleVote(direction)}
-                    />
-                  );
-                })
-                .reverse()
-            ) : (
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="text-center p-6 bg-card rounded-xl border shadow-lg">
-                  <h3 className="text-xl font-semibold mb-2">
-                    No matches found
-                  </h3>
-                  <p className="text-muted-foreground mb-4">
-                    Try selecting different categories or reset your filters.
-                  </p>
-                  <Button onClick={resetFilters}>Reset Filters</Button>
-                </div>
-              </div>
-            )}
-          </AnimatePresence>
+          <div className="text-xs text-muted-foreground">
+            {Math.round(progress)}% done
+          </div>
         </div>
 
-        {currentIndex < filteredTechStack.length &&
-          filteredTechStack.length > 0 && (
-            <motion.div
-              className="hidden" // Keep hidden as buttons are in card
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 20 }}
-            >
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-16 rounded-full transition-all hover:scale-105 hover:bg-red-100 dark:hover:bg-red-950"
-                onClick={() => handleVote("left")}
+        {/* Streak + undo + shortcuts */}
+        <div className="flex items-center gap-2">
+          {/* Streak */}
+          <AnimatePresence>
+            {streak >= 2 && (
+              <motion.div
+                initial={{ scale: 0, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0, opacity: 0 }}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20"
               >
-                <XIcon className="size-8 text-red-500" />
-                <span className="sr-only">Dislike</span>
-              </Button>
-              <Button
-                size="icon"
-                className="size-16 rounded-full bg-gradient-to-r from-blue-600 to-purple-600 transition-all hover:scale-105 hover:opacity-90"
-                onClick={() => handleVote("right")}
-              >
-                <HeartIcon className="size-8 text-white" />
-                <span className="sr-only">Like</span>
-              </Button>
-            </motion.div>
-          )}
+                <Flame className="h-3.5 w-3.5 text-amber-400" />
+                <span className="text-xs font-semibold text-amber-400">{streak}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-        {/* Summary of selected techs */}
-        {likedTech.length > 0 && (
-          <motion.div
-            className="mt-6"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.3 }}
+          {/* Undo */}
+          <motion.button
+            whileTap={{ scale: 0.9 }}
+            onClick={handleUndo}
+            disabled={history.length === 0}
+            className="flex items-center justify-center w-8 h-8 rounded-full bg-white/[0.04] border border-white/[0.06] text-muted-foreground hover:text-foreground hover:bg-white/[0.08] transition-colors disabled:opacity-30"
+            title="Undo (Ctrl+Z)"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-medium text-muted-foreground">
-                Your selections ({likedTech.length})
-              </h3>
-            </div>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {likedTech.map((id) => {
-                const tech = techStack.find((t) => t.id === id);
-                if (!tech) return null;
+            <Undo2 className="h-3.5 w-3.5" />
+          </motion.button>
 
-                const IconComponent = SiReact;
-                return (
-                  <motion.div
-                    key={id}
-                    className="flex items-center gap-1 rounded-full border bg-background/70 backdrop-blur-sm px-2 py-1 text-xs"
-                    initial={{ scale: 0, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                  >
-                    {IconComponent && (
-                      <IconComponent
-                        size={12}
-                        style={{ color: getIconColor(tech.id) }}
-                      />
-                    )}
-                    <span>{tech.name}</span>
-                  </motion.div>
-                );
-              })}
-            </div>
+          {/* Shortcuts toggle */}
+          <motion.button
+            whileTap={{ scale: 0.9 }}
+            onClick={() => setShowShortcuts(!showShortcuts)}
+            className="hidden md:flex items-center justify-center w-8 h-8 rounded-full bg-white/[0.04] border border-white/[0.06] text-muted-foreground hover:text-foreground hover:bg-white/[0.08] transition-colors"
+          >
+            <Keyboard className="h-3.5 w-3.5" />
+          </motion.button>
+        </div>
+      </motion.div>
+
+      {/* Shortcuts popup */}
+      <AnimatePresence>
+        {showShortcuts && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="w-full max-w-sm mb-4 p-3 rounded-xl bg-card/80 backdrop-blur-xl border border-white/[0.06] text-xs text-muted-foreground space-y-1"
+          >
+            <div className="flex justify-between"><span>← Arrow Left</span><span>Skip</span></div>
+            <div className="flex justify-between"><span>→ Arrow Right</span><span>Like</span></div>
+            <div className="flex justify-between"><span>S</span><span>Super Like</span></div>
+            <div className="flex justify-between"><span>⌘Z</span><span>Undo</span></div>
           </motion.div>
         )}
+      </AnimatePresence>
+
+      {/* ===== Card Stack ===== */}
+      <div className="relative w-full max-w-sm h-[500px]" style={{ perspective: "1200px" }}>
+        <AnimatePresence mode="popLayout">
+          {filteredTechStack.length > 0 ? (
+            [0, 1]
+              .map((offset) => {
+                const index = (currentIndex + offset) % filteredTechStack.length;
+                if (currentIndex + offset >= filteredTechStack.length) return null;
+                const tech = filteredTechStack[index];
+                const isActive = offset === 0;
+                return (
+                  <TechCard
+                    key={`${tech.id}-${index}`}
+                    tech={tech}
+                    active={isActive}
+                    onVote={handleVote}
+                    onSuperLike={handleSuperLike}
+                    likedTech={likedTech}
+                  />
+                );
+              })
+              .filter(Boolean)
+              .reverse()
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="text-center p-6 rounded-2xl bg-card/80 backdrop-blur-xl border border-white/[0.06]">
+                <h3 className="text-lg font-semibold mb-2">No matches</h3>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Try selecting different categories.
+                </p>
+                <motion.button
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => setSelectedCategories(allCategories)}
+                  className="px-4 py-2 rounded-full bg-violet-600 text-white text-sm font-medium"
+                >
+                  Reset Filters
+                </motion.button>
+              </div>
+            </div>
+          )}
+        </AnimatePresence>
       </div>
+
+      {/* ===== Floating selections drawer ===== */}
+      {likedTech.length > 0 && (
+        <motion.div
+          className="fixed bottom-20 md:bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-sm"
+          initial={{ y: 50, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+        >
+          <motion.button
+            onClick={() => setShowSelections(!showSelections)}
+            className="w-full flex items-center justify-between px-4 py-2.5 rounded-t-xl bg-card/90 backdrop-blur-xl border border-white/[0.06] border-b-0"
+          >
+            <div className="flex items-center gap-2">
+              <div className="flex -space-x-1.5">
+                {likedTech.slice(-3).map((id) => {
+                  const tech = techStack.find((t) => t.id === id);
+                  if (!tech) return null;
+                  const Icon = Si[tech.icon as keyof typeof Si];
+                  return (
+                    <div
+                      key={id}
+                      className="w-6 h-6 rounded-full bg-white/[0.06] border border-white/[0.08] flex items-center justify-center"
+                    >
+                      {Icon && <Icon size={12} style={{ color: getIconColorSimple(tech.id) }} />}
+                    </div>
+                  );
+                })}
+              </div>
+              <span className="text-xs text-muted-foreground">
+                {likedTech.length} selected
+              </span>
+            </div>
+            <motion.div animate={{ rotate: showSelections ? 180 : 0 }}>
+              <ChevronUp className="h-4 w-4 text-muted-foreground" />
+            </motion.div>
+          </motion.button>
+
+          <AnimatePresence>
+            {showSelections && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                className="overflow-hidden rounded-b-xl bg-card/90 backdrop-blur-xl border border-white/[0.06] border-t-0"
+              >
+                <div className="p-3 flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
+                  {likedTech.map((id) => {
+                    const tech = techStack.find((t) => t.id === id);
+                    if (!tech) return null;
+                    const isSuper = superLikedTech.includes(id);
+                    return (
+                      <motion.div
+                        key={id}
+                        initial={{ scale: 0 }}
+                        animate={{ scale: 1 }}
+                        className={`flex items-center gap-1 px-2 py-1 rounded-full text-[11px] border ${
+                          isSuper
+                            ? "bg-amber-500/10 border-amber-500/20 text-amber-400"
+                            : "bg-white/[0.04] border-white/[0.06] text-foreground"
+                        }`}
+                      >
+                        {isSuper && <Star className="h-2.5 w-2.5" />}
+                        <span>{tech.name}</span>
+                      </motion.div>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.div>
+      )}
+
+      {/* Quick mode badge */}
+      {isQuickMode && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="fixed top-20 md:top-20 left-1/2 -translate-x-1/2 z-30 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-xs font-medium text-amber-400"
+        >
+          Quick Match Mode — 5 cards
+        </motion.div>
+      )}
+
+      {/* no-scrollbar utility */}
+      <style jsx global>{`
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      `}</style>
     </div>
   );
 }
 
-// Helper function to get the appropriate color for each tech
-function getIconColor(techId: string): string {
+function getIconColorSimple(techId: string): string {
   const colors: Record<string, string> = {
-    react: "#61DAFB",
-    nextjs: "#FFFFFF",
-    typescript: "#3178C6",
-    tailwind: "#06B6D4",
-    mongodb: "#47A248",
-    postgres: "#336791",
-    express: "#FFFFFF",
-    nodejs: "#339933",
-    graphql: "#E10098",
-    prisma: "#2D3748",
-    reactquery: "#FF4154",
-    redux: "#764ABC",
-    firebase: "#FFCA28",
-    supabase: "#3ECF8E",
-    aws: "#FF9900",
-    vue: "#4FC08D",
-    angular: "#DD0031",
-    svelte: "#FF3E00",
-    django: "#092E20",
-    flask: "#FFFFFF",
-    spring: "#6DB33F",
-    dotnet: "#512BD4",
-    mysql: "#4479A1",
-    redis: "#DC382D",
-    javascript: "#F7DF1E",
-    python: "#3776AB",
-    rust: "#FFFFFF",
-    go: "#00ADD8",
-    gcp: "#4285F4",
-    azure: "#0078D4",
-    vercel: "#FFFFFF",
-    docker: "#2496ED",
-    kubernetes: "#326CE5",
-    styledcomponents: "#DB7093",
-    flutter: "#02569B",
-    swift: "#F05138",
-    kotlin: "#7F52FF",
-    jest: "#C21325",
-    cypress: "#17202C",
-    github: "#FFFFFF",
-    gitlab: "#FC6D26",
+    react: "#61DAFB", nextjs: "#FFF", typescript: "#3178C6", tailwind: "#06B6D4",
+    mongodb: "#47A248", postgres: "#336791", nodejs: "#339933", vue: "#4FC08D",
+    angular: "#DD0031", svelte: "#FF3E00", python: "#3776AB", docker: "#2496ED",
+    rust: "#DEA584", go: "#00ADD8", firebase: "#FFCA28",
   };
-
-  return colors[techId] || "#AAAAAA";
+  return colors[techId] || "#AAA";
 }

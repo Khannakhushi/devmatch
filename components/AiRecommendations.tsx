@@ -871,7 +871,6 @@ export default function AiRecommendations({
   const renderRecommendations = () => {
     if (!recommendations) return null;
 
-    // Fallback to raw text if structured data is missing
     if (
       recommendations.rawText &&
       !recommendations.frontend?.length &&
@@ -888,76 +887,33 @@ export default function AiRecommendations({
       );
     }
 
-    // Define category structure with more concise titles
     const categories = [
-      {
-        title: "Frontend Technologies",
-        subtitle: "Tools & frameworks to enhance your UI",
-        items: recommendations.frontend,
-        gradient: "from-blue-500 to-indigo-600",
-        bgLight: "bg-blue-50",
-        bgDark: "dark:bg-blue-950/30",
-        borderLight: "border-blue-100",
-        borderDark: "dark:border-blue-900/30",
-        icon: <CodeIcon className="size-4" />,
-      },
-      {
-        title: "Backend Technologies",
-        subtitle: "Server-side tools that complement your choices",
-        items: recommendations.backend,
-        gradient: "from-green-500 to-emerald-600",
-        bgLight: "bg-green-50",
-        bgDark: "dark:bg-green-950/30",
-        borderLight: "border-green-100",
-        borderDark: "dark:border-green-900/30",
-        icon: <ServerIcon className="size-4" />,
-      },
-      {
-        title: "Database Options",
-        subtitle: "Data storage solutions for your stack",
-        items: recommendations.database,
-        gradient: "from-amber-500 to-orange-600",
-        bgLight: "bg-amber-50",
-        bgDark: "dark:bg-amber-950/30",
-        borderLight: "border-amber-100",
-        borderDark: "dark:border-amber-900/30",
-        icon: <DatabaseIcon className="size-4" />,
-      },
-      {
-        title: "Cloud & Deployment",
-        subtitle: "Where to deploy your application",
-        items: recommendations.cloud,
-        gradient: "from-sky-500 to-cyan-600",
-        bgLight: "bg-sky-50",
-        bgDark: "dark:bg-sky-950/30",
-        borderLight: "border-sky-100",
-        borderDark: "dark:border-sky-900/30",
-        icon: <CloudIcon className="size-4" />,
-      },
+      { title: "Frontend", subtitle: "Enhance your UI", items: recommendations.frontend, icon: <CodeIcon className="size-3.5" />, accent: "violet" },
+      { title: "Backend", subtitle: "Server-side tools", items: recommendations.backend, icon: <ServerIcon className="size-3.5" />, accent: "emerald" },
+      { title: "Database", subtitle: "Data storage", items: recommendations.database, icon: <DatabaseIcon className="size-3.5" />, accent: "amber" },
+      { title: "Cloud", subtitle: "Deploy & scale", items: recommendations.cloud, icon: <CloudIcon className="size-3.5" />, accent: "sky" },
     ];
 
-    // Only show categories with items
     const filteredCategories = categories.filter(
       (category) => category.items && category.items.length > 0
     );
 
     return (
-      <div className="space-y-8">
+      <div className="space-y-6">
         <motion.div
-          className="bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-950/30 dark:to-purple-950/30 rounded-xl p-4 border border-blue-100 dark:border-blue-900/30 shadow-sm backdrop-blur-sm"
+          className="p-4 rounded-2xl bg-gradient-to-br from-violet-500/10 via-blue-500/5 to-transparent border border-white/[0.06] backdrop-blur-sm"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
         >
-          <div className="flex items-center gap-3 mb-2">
-            <div className="size-8 flex items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 shadow-sm">
-              <SparklesIcon className="size-4 text-white" />
+          <div className="flex items-center gap-3 mb-1.5">
+            <div className="size-7 flex items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-blue-500 shadow-sm">
+              <SparklesIcon className="size-3.5 text-white" />
             </div>
-            <h3 className="text-base font-medium">Your Tech Stack Blueprint</h3>
+            <h3 className="text-sm font-semibold font-[family-name:var(--font-syne)]">Your Tech Stack Blueprint</h3>
           </div>
-          <p className="text-sm text-muted-foreground">
-            Based on your selections, here are the key technologies to focus on
-            for a complete, professional stack.
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Based on your selections, here are recommended technologies for a complete stack.
           </p>
         </motion.div>
 
@@ -965,67 +921,52 @@ export default function AiRecommendations({
           {filteredCategories.map((category, categoryIndex) => (
             <motion.div
               key={category.title}
-              initial={{ opacity: 0, y: 30 }}
+              initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: categoryIndex * 0.1 + 0.2 }}
+              transition={{ duration: 0.4, delay: categoryIndex * 0.1 + 0.2 }}
             >
-              <div className="mb-5">
-                <div className="flex items-center gap-3 mb-3">
-                  <div
-                    className={`size-8 flex items-center justify-center rounded-full bg-gradient-to-br ${category.gradient} shadow-sm`}
-                  >
+              <div className="mb-4">
+                <div className="flex items-center gap-2.5 mb-3">
+                  <div className="size-7 flex items-center justify-center rounded-lg bg-white/[0.06] border border-white/[0.06]">
                     {category.icon}
                   </div>
                   <div>
-                    <h3 className="text-base font-medium">{category.title}</h3>
-                    <p className="text-xs text-muted-foreground">
-                      {category.subtitle}
-                    </p>
+                    <h3 className="text-sm font-semibold">{category.title}</h3>
+                    <p className="text-[10px] text-muted-foreground">{category.subtitle}</p>
                   </div>
                 </div>
-                <div className="space-y-3">
+                <div className="space-y-2">
                   {category.items.map((item, index) => (
                     <motion.div
                       key={`${category.title}-${index}`}
-                      className={`p-4 rounded-xl border ${category.borderLight} ${category.borderDark} ${category.bgLight} ${category.bgDark} backdrop-blur-sm transition-all`}
-                      initial={{ opacity: 0, scale: 0.95 }}
+                      className="p-4 rounded-xl bg-card/60 backdrop-blur-sm border border-white/[0.06] transition-all hover:border-white/[0.1]"
+                      initial={{ opacity: 0, scale: 0.98 }}
                       animate={{ opacity: 1, scale: 1 }}
-                      transition={{
-                        duration: 0.25,
-                        delay: index * 0.05 + categoryIndex * 0.1,
-                      }}
-                      whileHover={{
-                        y: -2,
-                        boxShadow: "0 8px 20px -5px rgba(0, 0, 0, 0.1)",
-                      }}
+                      transition={{ duration: 0.2, delay: index * 0.05 + categoryIndex * 0.1 }}
+                      whileHover={{ y: -2 }}
                     >
-                      <h4 className="font-semibold text-base">{item.name}</h4>
-                      <p className="text-sm text-muted-foreground mt-1">
-                        {item.description}
-                      </p>
+                      <h4 className="font-semibold text-sm font-[family-name:var(--font-syne)]">{item.name}</h4>
+                      <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{item.description}</p>
 
-                      {/* Learning resources */}
                       {item.resources && item.resources.length > 0 && (
-                        <div className="mt-3 pt-2 border-t border-gray-200 dark:border-gray-800">
-                          <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">
-                            Learning Resources:
+                        <div className="mt-3 pt-2 border-t border-white/[0.04]">
+                          <p className="text-[10px] font-medium text-muted-foreground mb-1.5 uppercase tracking-wider">
+                            Resources
                           </p>
-                          <div className="space-y-1">
+                          <div className="space-y-0.5">
                             {item.resources.map((resource, i) => (
                               <a
                                 key={i}
                                 href={resource.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="block text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
+                                className="block text-[11px] text-violet-400 hover:text-violet-300 transition-colors"
                               >
-                                <span className="inline-flex items-center">
-                                  {resource.type === "documentation" && "📄 "}
-                                  {resource.type === "tutorial" && "📚 "}
-                                  {resource.type === "course" && "🎓 "}
-                                  {resource.type === "community" && "👥 "}
-                                  {resource.name}
-                                </span>
+                                {resource.type === "documentation" && "docs "}
+                                {resource.type === "tutorial" && "tutorial "}
+                                {resource.type === "course" && "course "}
+                                {resource.type === "community" && "community "}
+                                — {resource.name}
                               </a>
                             ))}
                           </div>
@@ -1041,44 +982,33 @@ export default function AiRecommendations({
           {recommendations.projectIdeas &&
             recommendations.projectIdeas.length > 0 && (
               <motion.div
-                initial={{ opacity: 0, y: 30 }}
+                initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.6 }}
-                className="mt-8 pt-4 border-t border-border/40"
+                transition={{ duration: 0.4, delay: 0.6 }}
+                className="mt-6 pt-4 border-t border-white/[0.06]"
               >
-                <div className="mb-5">
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="size-8 flex items-center justify-center rounded-full bg-gradient-to-br from-purple-500 to-pink-600 shadow-sm">
-                      <RocketIcon className="size-4 text-white" />
+                <div className="mb-4">
+                  <div className="flex items-center gap-2.5 mb-3">
+                    <div className="size-7 flex items-center justify-center rounded-lg bg-gradient-to-br from-violet-500/20 to-pink-500/20 border border-white/[0.06]">
+                      <RocketIcon className="size-3.5" />
                     </div>
                     <div>
-                      <h3 className="text-base font-medium">
-                        Build These Projects
-                      </h3>
-                      <p className="text-xs text-muted-foreground">
-                        Perfect for learning your tech stack
-                      </p>
+                      <h3 className="text-sm font-semibold">Build These Projects</h3>
+                      <p className="text-[10px] text-muted-foreground">Learn by building</p>
                     </div>
                   </div>
-                  <div className="space-y-3">
+                  <div className="space-y-2">
                     {recommendations.projectIdeas.map((project, index) => (
                       <motion.div
                         key={index}
-                        className="p-4 rounded-xl border bg-purple-50 border-purple-100 dark:bg-purple-950/30 dark:border-purple-900/30 backdrop-blur-sm transition-all"
-                        initial={{ opacity: 0, scale: 0.95 }}
+                        className="p-4 rounded-xl bg-violet-500/5 border border-violet-500/10 backdrop-blur-sm transition-all hover:border-violet-500/20"
+                        initial={{ opacity: 0, scale: 0.98 }}
                         animate={{ opacity: 1, scale: 1 }}
-                        transition={{ duration: 0.25, delay: index * 0.1 }}
-                        whileHover={{
-                          y: -2,
-                          boxShadow: "0 8px 20px -5px rgba(0, 0, 0, 0.1)",
-                        }}
+                        transition={{ duration: 0.2, delay: index * 0.1 }}
+                        whileHover={{ y: -2 }}
                       >
-                        <h4 className="font-semibold text-base">
-                          {project.name}
-                        </h4>
-                        <p className="text-sm text-muted-foreground mt-1">
-                          {project.description}
-                        </p>
+                        <h4 className="font-semibold text-sm font-[family-name:var(--font-syne)]">{project.name}</h4>
+                        <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{project.description}</p>
                       </motion.div>
                     ))}
                   </div>
@@ -1097,85 +1027,70 @@ export default function AiRecommendations({
       transition={{ duration: 0.5 }}
       className="w-full"
     >
-      <Card className="border-none bg-background/40 backdrop-blur-md shadow-lg dark:bg-zinc-900/40">
+      <Card className="border-none bg-card/40 backdrop-blur-xl shadow-xl border border-white/[0.06]">
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
             <div className="relative">
-              <div className="absolute inset-0 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 blur-xl opacity-20 animate-pulse"></div>
-              <div className="relative size-16 flex items-center justify-center rounded-full bg-background/80 backdrop-blur-sm border border-border/50 shadow-md">
-                <Loader2Icon className="size-8 text-blue-600 dark:text-blue-400 animate-spin" />
+              <div className="absolute inset-0 rounded-full bg-gradient-to-r from-violet-500 to-blue-500 blur-2xl opacity-20 animate-pulse" />
+              <div className="relative size-14 flex items-center justify-center rounded-2xl bg-white/[0.06] border border-white/[0.08]">
+                <Loader2Icon className="size-7 text-violet-400 animate-spin" />
               </div>
             </div>
-            <h3 className="mt-5 text-xl font-semibold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-purple-600">
+            <h3 className="mt-5 text-lg font-semibold font-[family-name:var(--font-syne)] bg-clip-text text-transparent bg-gradient-to-r from-violet-400 to-blue-400">
               Analyzing Your Stack
             </h3>
-            <p className="mt-2 text-muted-foreground max-w-xs">
-              Generating personalized recommendations based on your
-              selections...
+            <p className="mt-1.5 text-xs text-muted-foreground max-w-xs">
+              Generating personalized recommendations...
             </p>
           </div>
         ) : error ? (
-          <div className="p-6">
-            <div className="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200 dark:bg-amber-950/30 dark:border-amber-900/50 backdrop-blur-sm">
+          <div className="p-5">
+            <div className="mb-5 p-3 rounded-xl bg-amber-500/5 border border-amber-500/10">
               <div className="flex items-start gap-3">
-                <div className="p-2 rounded-full bg-amber-100 text-amber-600 dark:bg-amber-900/50 dark:text-amber-400 mt-0.5">
-                  <AlertTriangleIcon className="size-5" />
+                <div className="p-1.5 rounded-lg bg-amber-500/10">
+                  <AlertTriangleIcon className="size-4 text-amber-400" />
                 </div>
                 <div>
-                  <p className="font-medium text-amber-800 dark:text-amber-400">
-                    AI Service Unavailable
-                  </p>
-                  <p className="text-sm mt-1 text-amber-700 dark:text-amber-300">
-                    The AI recommendation service is currently unavailable. Make
-                    sure you&apos;ve set up your OpenAI API key.
-                  </p>
-                  <p className="text-xs mt-3 text-amber-600 dark:text-amber-500 font-mono bg-amber-100/50 dark:bg-amber-900/50 p-2 rounded">
-                    Error: {error}
+                  <p className="text-xs font-medium text-amber-400">AI Service Unavailable</p>
+                  <p className="text-[11px] mt-0.5 text-muted-foreground">
+                    Using curated recommendations instead. Set up your OpenAI API key for AI-powered insights.
                   </p>
                 </div>
               </div>
             </div>
-            {recommendations && (
-              <div className="mt-6">{renderRecommendations()}</div>
-            )}
+            {recommendations && renderRecommendations()}
           </div>
         ) : recommendations ? (
-          <CardContent className="p-6">{renderRecommendations()}</CardContent>
+          <CardContent className="p-5">{renderRecommendations()}</CardContent>
         ) : likedTech && likedTech.length > 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-            <div className="relative mb-6">
-              <div className="absolute inset-0 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 blur-xl opacity-20"></div>
-              <div className="relative size-20 flex items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-purple-600 shadow-lg">
-                <SparklesIcon className="size-10 text-white" />
+          <div className="flex flex-col items-center justify-center py-14 px-4 text-center">
+            <div className="relative mb-5">
+              <div className="absolute inset-0 rounded-full bg-gradient-to-r from-violet-500 to-blue-500 blur-2xl opacity-15" />
+              <div className="relative size-16 flex items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 to-blue-500 shadow-lg shadow-violet-500/20">
+                <SparklesIcon className="size-8 text-white" />
               </div>
             </div>
-            <h3 className="text-2xl font-bold mb-2 bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-purple-600">
-              AI Recommendations Ready
+            <h3 className="text-xl font-bold font-[family-name:var(--font-syne)] mb-1.5 bg-clip-text text-transparent bg-gradient-to-r from-violet-400 to-blue-400">
+              AI Insights Ready
             </h3>
-            <p className="text-muted-foreground max-w-md mb-8">
-              Let our AI analyze your technology choices and suggest
-              complementary tools and project ideas that work well with your
-              selections.
+            <p className="text-xs text-muted-foreground max-w-sm mb-6">
+              Get personalized technology recommendations and project ideas based on your selections.
             </p>
             <Button
               onClick={() => fetchRecommendations(likedTech)}
-              className="px-8 py-6 h-auto text-base rounded-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white shadow-md border-none"
+              className="px-6 h-10 rounded-full bg-gradient-to-r from-violet-600 to-blue-500 text-white text-sm font-medium shadow-lg shadow-violet-500/20 border-0"
             >
-              <SparklesIcon className="mr-2 size-5" /> Generate AI
-              Recommendations
+              <SparklesIcon className="mr-2 size-4" /> Generate Recommendations
             </Button>
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-            <div className="size-20 flex items-center justify-center rounded-full bg-muted/50 border border-border/50 mb-6">
-              <SparklesIcon className="size-8 text-muted-foreground/40" />
+          <div className="flex flex-col items-center justify-center py-14 px-4 text-center">
+            <div className="size-16 flex items-center justify-center rounded-2xl bg-white/[0.04] border border-white/[0.06] mb-5">
+              <SparklesIcon className="size-7 text-muted-foreground/30" />
             </div>
-            <h3 className="text-xl font-semibold mb-2">
-              No Technologies Selected
-            </h3>
-            <p className="text-muted-foreground max-w-md">
-              Select your favorite technologies by swiping to get AI-powered
-              recommendations tailored to your preferences.
+            <h3 className="text-base font-semibold font-[family-name:var(--font-syne)] mb-1">No Technologies Selected</h3>
+            <p className="text-xs text-muted-foreground max-w-sm">
+              Swipe through technologies to get AI-powered recommendations.
             </p>
           </div>
         )}

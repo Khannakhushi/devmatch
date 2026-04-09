@@ -3,41 +3,76 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { motion, useMotionValue, useTransform, animate } from "framer-motion";
-import { XIcon, HeartIcon } from "lucide-react";
+import { XIcon, HeartIcon, Star, TrendingUp, RotateCcw } from "lucide-react";
 import { useSoundEffect } from "@/hooks/use-sound-effect";
 import { Tech } from "@/lib/data";
 import * as Si from "react-icons/si";
 import { Badge } from "@/components/ui/badge";
 
+// Popular/trending techs
+const trendingTechs = [
+  "react",
+  "nextjs",
+  "typescript",
+  "tailwind",
+  "rust",
+  "go",
+  "docker",
+  "svelte",
+];
+
+// Category border gradients
+const categoryGradients: Record<string, string> = {
+  frontend: "from-blue-400/30 via-cyan-400/30 to-blue-400/30",
+  backend: "from-emerald-400/30 via-green-400/30 to-emerald-400/30",
+  database: "from-amber-400/30 via-yellow-400/30 to-amber-400/30",
+  language: "from-violet-400/30 via-purple-400/30 to-violet-400/30",
+  cloud: "from-sky-400/30 via-blue-300/30 to-sky-400/30",
+  mobile: "from-rose-400/30 via-pink-400/30 to-rose-400/30",
+  devops: "from-orange-400/30 via-red-400/30 to-orange-400/30",
+  tools: "from-indigo-400/30 via-violet-400/30 to-indigo-400/30",
+};
+
+const categoryAccent: Record<string, string> = {
+  frontend: "text-blue-400",
+  backend: "text-emerald-400",
+  database: "text-amber-400",
+  language: "text-violet-400",
+  cloud: "text-sky-400",
+  mobile: "text-rose-400",
+  devops: "text-orange-400",
+  tools: "text-indigo-400",
+};
+
 interface Props {
   tech: Tech;
   active: boolean;
   onVote: (direction: "left" | "right") => void;
+  onSuperLike?: () => void;
+  likedTech?: string[];
 }
 
-export function TechCard({ tech, active, onVote }: Props) {
+export function TechCard({ tech, active, onVote, onSuperLike, likedTech = [] }: Props) {
   const [isAnimating, setIsAnimating] = React.useState(false);
   const [showDetails, setShowDetails] = React.useState(false);
   const cardRef = React.useRef<HTMLDivElement>(null);
-  const dragStartRef = React.useRef<null | { x: number; y: number }>(null);
 
-  // Motion values for the card
   const x = useMotionValue(0);
   const y = useMotionValue(0);
-
-  // Add rotation effect based on drag
-  const rotate = useTransform(x, [-150, 0, 150], [-15, 0, 15]);
-  const scale = useTransform(
-    x,
-    [-175, -100, 0, 100, 175],
-    [0.9, 0.975, 1, 0.975, 0.9]
-  );
-
-  // Add opacity effect for like/dislike indicators
-  const leftOpacity = useTransform(x, [-150, -80, 0], [1, 0.5, 0]);
-  const rightOpacity = useTransform(x, [0, 80, 150], [0, 0.5, 1]);
+  const rotate = useTransform(x, [-200, 0, 200], [-12, 0, 12]);
+  const scale = useTransform(x, [-200, -100, 0, 100, 200], [0.92, 0.96, 1, 0.96, 0.92]);
+  const leftOpacity = useTransform(x, [-150, -60, 0], [1, 0.5, 0]);
+  const rightOpacity = useTransform(x, [0, 60, 150], [0, 0.5, 1]);
 
   const { playSwipeSound } = useSoundEffect();
+
+  const isTrending = trendingTechs.includes(tech.id);
+
+  // Simple compatibility score based on already-liked techs
+  const compatScore = React.useMemo(() => {
+    if (likedTech.length === 0) return null;
+    return Math.min(98, 60 + likedTech.length * 8 + (isTrending ? 10 : 0));
+  }, [likedTech.length, isTrending]);
 
   const resetPosition = () => {
     animate(x, 0, { duration: 0.2 });
@@ -47,10 +82,8 @@ export function TechCard({ tech, active, onVote }: Props) {
 
   const handleSwipe = (direction: "left" | "right") => {
     if (isAnimating) return;
-
     setIsAnimating(true);
-    const targetX = direction === "right" ? 300 : -300;
-
+    const targetX = direction === "right" ? 350 : -350;
     animate(x, targetX, {
       type: "spring",
       damping: 25,
@@ -63,22 +96,16 @@ export function TechCard({ tech, active, onVote }: Props) {
   };
 
   const handleDragEnd = (
-    event: MouseEvent | TouchEvent | PointerEvent,
+    _event: MouseEvent | TouchEvent | PointerEvent,
     info: { velocity: { x: number }; offset: { x: number } }
   ) => {
     if (isAnimating) return;
-
     const threshold = 100;
-    const velocity = info.velocity.x;
-    const offset = info.offset.x;
-
-    // Calculate the actual drag distance and direction
-    if (Math.abs(offset) > threshold || Math.abs(velocity) > 500) {
+    const { velocity, offset } = info;
+    if (Math.abs(offset.x) > threshold || Math.abs(velocity.x) > 500) {
       setIsAnimating(true);
-      const direction = offset > 0 ? "right" : "left";
-      const targetX = direction === "right" ? 300 : -300;
-
-      animate(x, targetX, {
+      const direction = offset.x > 0 ? "right" : "left";
+      animate(x, direction === "right" ? 350 : -350, {
         type: "spring",
         damping: 25,
         stiffness: 200,
@@ -92,40 +119,14 @@ export function TechCard({ tech, active, onVote }: Props) {
     }
   };
 
-  // Fade-in animation for card appearance
-  const variants = {
-    hidden: { opacity: 0, scale: 0.8 },
-    visible: { opacity: 1, scale: 1, transition: { duration: 0.3 } },
-  };
-
-  // Dynamically get the icon component from react-icons
   const IconComponent = Si[tech.icon as keyof typeof Si];
+  const gradient = categoryGradients[tech.category] || categoryGradients.tools;
+  const accent = categoryAccent[tech.category] || "text-violet-400";
 
-  // Track tap/click start position to differentiate between drags and taps
-  const handleDragStart = (event: MouseEvent | TouchEvent | PointerEvent) => {
-    if (!cardRef.current) return;
+  const hasPros = tech.pros && Array.isArray(tech.pros);
+  const hasCons = tech.cons && Array.isArray(tech.cons);
 
-    const clientX =
-      "touches" in event
-        ? event.touches[0].clientX
-        : "clientX" in event
-        ? event.clientX
-        : 0;
-
-    dragStartRef.current = {
-      x: clientX,
-      y: 0,
-    };
-  };
-
-  // Add optional pros and cons to the Tech type conditionally
-  const hasPros = tech.pros !== undefined && Array.isArray(tech.pros);
-  const hasCons = tech.cons !== undefined && Array.isArray(tech.cons);
-
-  // Function to prevent event propagation for buttons inside the card
-  const stopPropagation = (e: React.MouseEvent) => {
-    e.stopPropagation();
-  };
+  const stopPropagation = (e: React.MouseEvent) => e.stopPropagation();
 
   return (
     <motion.div
@@ -138,191 +139,218 @@ export function TechCard({ tech, active, onVote }: Props) {
         position: "absolute",
         width: "100%",
         zIndex: active ? 10 : 1,
+        perspective: "1200px",
       }}
       drag={active && !isAnimating ? "x" : false}
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={0.7}
-      onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
-      whileTap={{ scale: active && !isAnimating ? 1.02 : 1 }}
-      initial="hidden"
-      animate="visible"
-      variants={variants}
+      whileTap={{ scale: active && !isAnimating ? 1.01 : 1 }}
+      initial={{ opacity: 0, scale: 0.9 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.3 }}
       className={cn(
         "cursor-grab touch-none active:cursor-grabbing",
         !active && "pointer-events-none"
       )}
     >
-      <div className="relative overflow-hidden rounded-xl border bg-card shadow-xl min-h-[450px]">
-        {/* Card Container */}
+      {/* Outer glow ring */}
+      <div className={`absolute -inset-[1px] rounded-2xl bg-gradient-to-br ${gradient} opacity-60`} />
+
+      <div className="relative overflow-hidden rounded-2xl bg-card/90 backdrop-blur-xl shadow-2xl shadow-black/20 min-h-[480px]">
+        {/* Card flip container */}
         <div
           className="relative w-full h-full"
           style={{
             transform: showDetails ? "rotateY(180deg)" : "rotateY(0deg)",
-            transition: "transform 0.6s",
+            transition: "transform 0.5s cubic-bezier(0.4, 0, 0.2, 1)",
             transformStyle: "preserve-3d",
           }}
         >
-          {/* Front of card */}
+          {/* ===== FRONT ===== */}
           <div
             className="absolute w-full h-full p-6 cursor-pointer"
-            style={{
-              backfaceVisibility: "hidden",
-              WebkitBackfaceVisibility: "hidden",
-              transform: "rotateY(0deg)",
-            }}
+            style={{ backfaceVisibility: "hidden" }}
             onClick={() => setShowDetails(true)}
           >
-            <div className="relative flex flex-col items-center pt-4">
-              {/* Like/Dislike Indicators */}
-              <div className="pointer-events-none absolute left-0 right-0 top-0 flex justify-between px-4 py-2">
-                <motion.div style={{ opacity: leftOpacity }}>
-                  <div className="rounded-full bg-red-100 p-2 dark:bg-red-950">
-                    <XIcon className="size-6 text-red-500" />
-                  </div>
+            <div className="relative flex flex-col items-center pt-2">
+              {/* Swipe indicators */}
+              <div className="pointer-events-none absolute left-0 right-0 top-0 flex justify-between px-2">
+                <motion.div
+                  style={{ opacity: leftOpacity }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-500/20 border border-red-500/30"
+                >
+                  <XIcon className="size-4 text-red-400" />
+                  <span className="text-xs font-medium text-red-400">NOPE</span>
                 </motion.div>
-                <motion.div style={{ opacity: rightOpacity }}>
-                  <div className="rounded-full bg-green-100 p-2 dark:bg-green-950">
-                    <HeartIcon className="size-6 text-green-500" />
-                  </div>
+                <motion.div
+                  style={{ opacity: rightOpacity }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-500/30"
+                >
+                  <HeartIcon className="size-4 text-emerald-400" />
+                  <span className="text-xs font-medium text-emerald-400">LIKE</span>
                 </motion.div>
               </div>
 
-              {/* Category badge */}
-              <Badge
-                variant="outline"
-                className="capitalize mb-4 bg-accent/30 backdrop-blur-sm"
-              >
-                {tech.category}
-              </Badge>
+              {/* Category + Trending badges */}
+              <div className="flex items-center gap-2 mt-8 mb-5">
+                <Badge
+                  variant="outline"
+                  className={`capitalize text-xs border-white/[0.08] bg-white/[0.04] ${accent}`}
+                >
+                  {tech.category}
+                </Badge>
+                {isTrending && (
+                  <Badge className="text-xs bg-amber-500/10 text-amber-400 border border-amber-500/20 gap-1">
+                    <TrendingUp className="h-3 w-3" /> Trending
+                  </Badge>
+                )}
+              </div>
 
               {/* Tech Icon */}
               <motion.div
-                className="flex size-28 items-center justify-center"
-                whileHover={{ scale: 1.05, rotate: 5 }}
+                className="flex items-center justify-center size-28 mb-6"
+                whileHover={{ scale: 1.08, rotate: 5 }}
                 transition={{ type: "spring", stiffness: 400, damping: 10 }}
               >
                 {IconComponent && (
                   <IconComponent
-                    className="size-24 drop-shadow-md"
+                    className="size-20 drop-shadow-lg"
                     style={{ color: getIconColor(tech.id) }}
                   />
                 )}
               </motion.div>
 
-              {/* Tech Info */}
-              <div className="mt-6 text-center">
-                <h3 className="text-2xl font-semibold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-                  {tech.name}
-                </h3>
-                <p className="text-muted-foreground mt-2 line-clamp-2 text-sm">
-                  {tech.category === "frontend"
-                    ? "Build beautiful user interfaces"
-                    : tech.category === "backend"
-                    ? "Power your application's server logic"
-                    : tech.category === "database"
-                    ? "Store and manage your data"
-                    : tech.category === "language"
-                    ? "The foundation of your development"
-                    : tech.category === "cloud"
-                    ? "Deploy and scale with ease"
-                    : tech.category === "mobile"
-                    ? "Create apps for iOS and Android"
-                    : tech.category === "devops"
-                    ? "Automate your development pipeline"
-                    : tech.category === "tools"
-                    ? "Enhance your development workflow"
-                    : "Essential technology for modern development"}
-                </p>
-              </div>
+              {/* Tech Name */}
+              <h3 className="text-2xl font-[family-name:var(--font-syne)] font-bold mb-1">
+                {tech.name}
+              </h3>
+              <p className="text-sm text-muted-foreground text-center max-w-[280px] line-clamp-2 mb-2">
+                {tech.description}
+              </p>
 
-              {/* Swipe buttons directly on the card */}
-              <div className="flex justify-center gap-10 mt-6 w-full">
+              {/* Compatibility score */}
+              {compatScore && likedTech.length > 0 && (
+                <div className="flex items-center gap-1.5 mt-1 mb-3 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.06]">
+                  <div
+                    className="w-1.5 h-1.5 rounded-full"
+                    style={{
+                      background:
+                        compatScore > 80
+                          ? "#34d399"
+                          : compatScore > 60
+                          ? "#fbbf24"
+                          : "#f87171",
+                    }}
+                  />
+                  <span className="text-[11px] text-muted-foreground">
+                    {compatScore}% compatible with your stack
+                  </span>
+                </div>
+              )}
+
+              {/* Tap to flip hint */}
+              <p className="text-[10px] text-muted-foreground/40 flex items-center gap-1 mt-1 mb-4">
+                <RotateCcw className="h-3 w-3" /> Tap to see details
+              </p>
+
+              {/* Action buttons */}
+              <div className="flex items-center gap-4 mt-auto">
                 <motion.button
-                  whileHover={{ scale: 1.1 }}
+                  whileHover={{ scale: 1.12 }}
                   whileTap={{ scale: 0.9 }}
-                  className="flex items-center justify-center rounded-full bg-red-100/70 backdrop-blur-sm p-4 text-red-600 dark:bg-red-950/70 shadow-sm relative z-10"
+                  className="flex items-center justify-center size-14 rounded-full bg-red-500/10 border border-red-500/20 text-red-400 backdrop-blur-sm transition-colors hover:bg-red-500/20"
                   onClick={(e) => {
                     stopPropagation(e);
                     handleSwipe("left");
                   }}
                 >
-                  <XIcon className="size-7" />
+                  <XIcon className="size-6" />
                 </motion.button>
+
+                {onSuperLike && (
+                  <motion.button
+                    whileHover={{ scale: 1.12 }}
+                    whileTap={{ scale: 0.9 }}
+                    className="flex items-center justify-center size-10 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 backdrop-blur-sm transition-colors hover:bg-amber-500/20"
+                    onClick={(e) => {
+                      stopPropagation(e);
+                      onSuperLike();
+                    }}
+                  >
+                    <Star className="size-5" />
+                  </motion.button>
+                )}
+
                 <motion.button
-                  whileHover={{ scale: 1.1 }}
+                  whileHover={{ scale: 1.12 }}
                   whileTap={{ scale: 0.9 }}
-                  className="flex items-center justify-center rounded-full bg-green-100/70 backdrop-blur-sm p-4 text-green-600 dark:bg-green-950/70 shadow-sm relative z-10"
+                  className="flex items-center justify-center size-14 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 backdrop-blur-sm transition-colors hover:bg-emerald-500/20"
                   onClick={(e) => {
                     stopPropagation(e);
                     handleSwipe("right");
                   }}
                 >
-                  <HeartIcon className="size-7" />
+                  <HeartIcon className="size-6" />
                 </motion.button>
               </div>
             </div>
           </div>
 
-          {/* Back of card (details) */}
+          {/* ===== BACK ===== */}
           <div
-            className="absolute w-full h-full p-6 cursor-pointer"
-            style={{
-              backfaceVisibility: "hidden",
-              WebkitBackfaceVisibility: "hidden",
-              transform: "rotateY(180deg)",
-            }}
+            className="absolute w-full h-full p-6 cursor-pointer overflow-y-auto"
+            style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
             onClick={() => setShowDetails(false)}
           >
-            <div className="relative flex flex-col gap-4">
-              <motion.div
-                className="absolute right-1 top-1 cursor-pointer rounded-full p-2 hover:bg-muted z-10"
+            <div className="flex flex-col gap-3">
+              <motion.button
+                className="absolute right-4 top-4 p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors z-10"
                 onClick={(e) => {
                   e.stopPropagation();
                   setShowDetails(false);
                 }}
-                whileHover={{ scale: 1.1, backgroundColor: "rgba(0,0,0,0.05)" }}
+                whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.95 }}
               >
-                <XIcon className="size-5 text-muted-foreground" />
-              </motion.div>
+                <XIcon className="size-4 text-muted-foreground" />
+              </motion.button>
 
-              <div className="flex items-center gap-3 mb-2">
+              <div className="flex items-center gap-3 mb-1">
                 {IconComponent && (
-                  <motion.div
-                    whileHover={{ rotate: 10 }}
-                    transition={{ type: "spring", stiffness: 400, damping: 10 }}
-                  >
+                  <div className="p-2 rounded-xl bg-white/[0.04] border border-white/[0.06]">
                     <IconComponent
-                      className="size-12"
+                      className="size-10"
                       style={{ color: getIconColor(tech.id) }}
                     />
-                  </motion.div>
+                  </div>
                 )}
                 <div>
-                  <h3 className="text-xl font-semibold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+                  <h3 className="text-xl font-[family-name:var(--font-syne)] font-bold">
                     {tech.name}
                   </h3>
                   <Badge
                     variant="outline"
-                    className="mt-1 capitalize bg-accent/30 backdrop-blur-sm"
+                    className={`capitalize text-xs mt-0.5 border-white/[0.08] ${accent}`}
                   >
                     {tech.category}
                   </Badge>
                 </div>
               </div>
 
-              <div className="border-t border-b border-accent/40 py-3 my-1">
-                <p className="text-sm">{tech.description}</p>
+              <div className="border-t border-b border-white/[0.06] py-3 my-1">
+                <p className="text-sm leading-relaxed">{tech.description}</p>
               </div>
 
               {hasPros && (
                 <div>
-                  <h4 className="text-sm font-medium mb-1">Advantages:</h4>
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-emerald-400 mb-1.5">
+                    Advantages
+                  </h4>
                   <ul className="text-sm text-muted-foreground space-y-1">
                     {(tech.pros as string[]).map((pro, i) => (
-                      <li key={i} className="flex items-start gap-1.5">
-                        <span className="text-green-500 mt-0.5">✓</span>
+                      <li key={i} className="flex items-start gap-2">
+                        <span className="text-emerald-400 mt-0.5 text-xs">+</span>
                         <span>{pro}</span>
                       </li>
                     ))}
@@ -332,11 +360,13 @@ export function TechCard({ tech, active, onVote }: Props) {
 
               {hasCons && (
                 <div>
-                  <h4 className="text-sm font-medium mb-1">Considerations:</h4>
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-amber-400 mb-1.5">
+                    Considerations
+                  </h4>
                   <ul className="text-sm text-muted-foreground space-y-1">
                     {(tech.cons as string[]).map((con, i) => (
-                      <li key={i} className="flex items-start gap-1.5">
-                        <span className="text-red-500 mt-0.5">⚠</span>
+                      <li key={i} className="flex items-start gap-2">
+                        <span className="text-amber-400 mt-0.5 text-xs">~</span>
                         <span>{con}</span>
                       </li>
                     ))}
@@ -344,28 +374,29 @@ export function TechCard({ tech, active, onVote }: Props) {
                 </div>
               )}
 
-              <div className="flex justify-center gap-10 mt-4">
+              {/* Back-side action buttons */}
+              <div className="flex items-center justify-center gap-4 mt-4 pt-3 border-t border-white/[0.06]">
                 <motion.button
                   whileHover={{ scale: 1.1 }}
                   whileTap={{ scale: 0.9 }}
-                  className="flex items-center justify-center rounded-full bg-red-100/70 backdrop-blur-sm p-4 text-red-600 dark:bg-red-950/70 shadow-sm relative z-10"
+                  className="flex items-center justify-center size-12 rounded-full bg-red-500/10 border border-red-500/20 text-red-400"
                   onClick={(e) => {
                     stopPropagation(e);
                     handleSwipe("left");
                   }}
                 >
-                  <XIcon className="size-7" />
+                  <XIcon className="size-5" />
                 </motion.button>
                 <motion.button
                   whileHover={{ scale: 1.1 }}
                   whileTap={{ scale: 0.9 }}
-                  className="flex items-center justify-center rounded-full bg-green-100/70 backdrop-blur-sm p-4 text-green-600 dark:bg-green-950/70 shadow-sm relative z-10"
+                  className="flex items-center justify-center size-12 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400"
                   onClick={(e) => {
                     stopPropagation(e);
                     handleSwipe("right");
                   }}
                 >
-                  <HeartIcon className="size-7" />
+                  <HeartIcon className="size-5" />
                 </motion.button>
               </div>
             </div>
@@ -376,7 +407,6 @@ export function TechCard({ tech, active, onVote }: Props) {
   );
 }
 
-// Helper function to get the appropriate color for each tech
 function getIconColor(techId: string): string {
   const colors: Record<string, string> = {
     react: "#61DAFB",
@@ -405,7 +435,7 @@ function getIconColor(techId: string): string {
     redis: "#DC382D",
     javascript: "#F7DF1E",
     python: "#3776AB",
-    rust: "#FFFFFF",
+    rust: "#DEA584",
     go: "#00ADD8",
     gcp: "#4285F4",
     azure: "#0078D4",
@@ -421,6 +451,5 @@ function getIconColor(techId: string): string {
     github: "#FFFFFF",
     gitlab: "#FC6D26",
   };
-
   return colors[techId] || "#AAAAAA";
 }

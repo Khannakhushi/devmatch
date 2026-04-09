@@ -1,17 +1,27 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Syne, DM_Sans } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Navbar } from "@/components/navbar";
-import { MobileNav } from "@/components/mobile-nav";
 import { Toaster } from "@/components/ui/sonner";
 import { Analytics } from "@vercel/analytics/react";
 
-const inter = Inter({ subsets: ["latin"] });
+const syne = Syne({
+  subsets: ["latin"],
+  variable: "--font-syne",
+  display: "swap",
+});
+
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  variable: "--font-geist-sans",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
-  title: "DevMatch - Find Your Perfect Tech Stack",
-  description: "Swipe to discover your ideal development tools and tech stack.",
+  title: "DevMatch — Find Your Perfect Tech Stack",
+  description:
+    "Swipe to discover your ideal development tools and tech stack. AI-powered recommendations for developers.",
 };
 
 export default function RootLayout({
@@ -21,21 +31,23 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={inter.className} suppressHydrationWarning>
+      <body
+        className={`${syne.variable} ${dmSans.variable} font-sans grain-overlay`}
+        suppressHydrationWarning
+      >
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="dark"
           enableSystem
           disableTransitionOnChange
         >
           <div className="relative min-h-screen">
             <header>
               <Navbar />
-              <MobileNav />
             </header>
-            <main className="pt-16">{children}</main>
+            <main>{children}</main>
           </div>
-          <Toaster />
+          <Toaster richColors position="bottom-center" />
           <Analytics />
         </ThemeProvider>
       </body>
