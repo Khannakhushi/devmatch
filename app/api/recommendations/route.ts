@@ -163,7 +163,7 @@ export async function POST(req: Request) {
       model: openAIModel,
       messages: [{ role: "user", content: prompt }],
       temperature: 0.7,
-      maxTokens: 1500,
+      maxOutputTokens: 1500,
     });
 
     console.log("Raw API response:", text);
